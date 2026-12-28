@@ -1,0 +1,41 @@
+using ExtenderApp.History.Contracts;
+using ExtenderApp.Abstract;
+using ExtenderApp.Common;
+using ExtenderApp.Plugin.Contracts;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace ExtenderApp.Services
+{
+    /// <summary>
+    /// ServiceStartup 类，继承自 Startups 类，用于配置应用程序的服务。
+    /// </summary>
+    public class ServiceStartup : Startup
+    {
+        /// <summary>
+        /// 重写 AddService 方法，用于向服务集合中添加服务。
+        /// </summary>
+        /// <param name="services">服务集合，用于添加服务。</param>
+        public override void AddService(IServiceCollection services)
+        {
+            services.AddSingleton<INavigationService, NavigationService>();
+            services.AddSingleton<IDispatcherService, DispatcherService>();
+            services.AddSingleton<ICacheService, CacheService>();
+            services.AddSingleton<IMainWindowService, MainWindowService>();
+            services.AddSingleton<ISystemService, SystemService>();
+            services.AddSingleton<IMessageService, MessageService>();
+            services.AddSingleton<PluginService>();
+            services.AddSingleton<IHostLifecycleService, HostLifecycleService>();
+            services.AddSingleton<AuthorizationService>();
+            services.AddSingleton<IHistoryQueryService, HistoryQueryService>();
+            services.AddSingleton<PrivacyContext>();
+            services.AddSingleton<IPrivacyContext>(provider => provider.GetRequiredService<PrivacyContext>());
+            services.AddSingleton<IHistoryPrivacyService, HistoryPrivacyService>();
+            services.AddSingleton<IAuthorizationService>(provider => provider.GetRequiredService<AuthorizationService>());
+            services.AddSingleton<IPluginService>(provider => provider.GetRequiredService<PluginService>());
+            services.AddSingleton<DataFileStorage>();
+            PluginDataStorage.RegisterHost(services);
+            services.AddSingleton<IBackupService, BackupService>();
+        }
+    }
+}
+

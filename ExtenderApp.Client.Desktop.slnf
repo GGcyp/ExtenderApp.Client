@@ -1,0 +1,30 @@
+{
+  "solution": {
+    "path": "ExtenderApp.Client.sln",
+    "projects": [
+      "src\\Desktop\\ExtenderApp.Views\\ExtenderApp.Views.csproj",
+      "src\\Core\\ExtenderApp.Service\\ExtenderApp.Services.csproj",
+      "src\\Desktop\\ExtenderApp.ViewModels\\ExtenderApp.ViewModels.csproj",
+      "src\\Core\\ExtenderApp.Abstract\\ExtenderApp.Abstract.csproj",
+      "src\\Core\\ExtenderApp.Plugin.Contracts\\ExtenderApp.Plugin.Contracts.csproj",
+      "src\\Desktop\\ExtenderApp.Plugin.Wpf\\ExtenderApp.Plugin.Wpf.csproj",
+      "src\\Build\\ExtenderApp.Plugin.ManifestGenerator\\ExtenderApp.Plugin.ManifestGenerator.csproj",
+      "src\\Core\\ExtenderApp.Common\\ExtenderApp.Common.csproj",
+      "src\\Desktop\\ExtenderApp.MainViews\\ExtenderApp.MainViews.csproj",
+      "src\\Host\\ExtenderApp.Client\\ExtenderApp.Client.csproj",
+      "src\\Core\\ExtenderApp.Logging\\ExtenderApp.Logging.csproj",
+      "src\\Plugins\\Media\\ExtenderApp.Media\\ExtenderApp.Media.csproj",
+      "src\\Core\\ExtenderApp.Buffer\\ExtenderApp.Buffer.csproj",
+      "src\\Core\\ExtenderApp.Contracts\\ExtenderApp.Contracts.csproj",
+      "src\\Core\\ExtenderApp.History.Contracts\\ExtenderApp.History.Contracts.csproj",
+      "src\\Plugins\\Media\\ExtenderApp.Media.Contracts\\ExtenderApp.Media.Contracts.csproj",
+      "src\\Plugins\\Torrents\\ExtenderApp.Torrents.Contracts\\ExtenderApp.Torrents.Contracts.csproj",
+      "src\\Plugins\\ExtenderApp.FileManager\\ExtenderApp.FileManager.csproj",
+      "src\\Plugins\\Torrents\\ExtenderApp.Torrents\\ExtenderApp.Torrents.csproj",
+      "src\\Core\\ExtenderApp.Agent\\ExtenderApp.Agent.csproj",
+      "src\\Plugins\\ExtenderApp.Assistant\\ExtenderApp.Assistant.csproj",
+      "src\\Plugins\\ExtenderApp.Mcp\\ExtenderApp.Mcp.csproj",
+      "src\\Plugins\\ExtenderApp.Nodes\\ExtenderApp.Nodes.csproj"
+    ]
+  }
+}

@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+	<PropertyGroup>
+		<TargetFramework>net10.0-windows8.0</TargetFramework>
+		<Nullable>enable</Nullable>
+		<UseWPF>true</UseWPF>
+		<ImplicitUsings>enable</ImplicitUsings>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<PackageReference Include="PacketDotNet" Version="1.4.8" />
+		<PackageReference Include="PropertyChanged.Fody" Version="4.1.0" />
+		<PackageReference Include="SharpPcap" Version="6.3.1" />
+		<PackageReference Include="System.Text.Encoding.CodePages" Version="10.0.0" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<ProjectReference Include="..\..\Desktop\ExtenderApp.Plugin.Wpf\ExtenderApp.Plugin.Wpf.csproj" />
+		<ProjectReference Include="..\..\Core\ExtenderApp.Plugin.Contracts\ExtenderApp.Plugin.Contracts.csproj" />
+		<ProjectReference Include="..\..\Desktop\ExtenderApp.ViewModels\ExtenderApp.ViewModels.csproj" />
+		<ProjectReference Include="..\..\Desktop\ExtenderApp.Views\ExtenderApp.Views.csproj" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<None Update="NpcapApp\npcap-1.85.exe">
+		  <CopyToOutputDirectory>Never</CopyToOutputDirectory>
+		</None>
+	</ItemGroup>
+
+	<ItemGroup>
+	  <Folder Include="Models\" />
+	</ItemGroup>
+
+	<Import Project="..\..\Build\ExtenderApp.Plugin.Manifest.targets" />
+
+</Project>

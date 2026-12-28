@@ -1,0 +1,10 @@
+{
+  "ManifestVersion": 1,
+  "Id": "extenderapp.assistant",
+  "Title": "AI 助手",
+  "Desc": "选择本机或云端模型，管理对话和已确认的记忆。",
+  "Ver": "1.0.0.0",
+  "MinContractVersion": "1.0",
+  "Startup": "ExtenderApp.Assistant.dll",
+  "RunMode": "InProcess"
+}

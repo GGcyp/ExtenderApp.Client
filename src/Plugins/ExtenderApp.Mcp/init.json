@@ -1,0 +1,10 @@
+{
+  "ManifestVersion": 1,
+  "Id": "extenderapp.mcp",
+  "Title": "本机 MCP",
+  "Desc": "仅向用户绑定的本机进程开放播放状态查询。",
+  "Ver": "1.0.0.0",
+  "MinContractVersion": "1.0",
+  "Startup": "ExtenderApp.Mcp.dll",
+  "RunMode": "InProcess"
+}

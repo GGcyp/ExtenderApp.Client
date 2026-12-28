@@ -1,0 +1,155 @@
+<v:ExtenderAppView x:Class="ExtenderApp.MainViews.Views.SettingsView"
+                   xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                   xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+                   xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+                   xmlns:local="clr-namespace:ExtenderApp.MainViews.Views"
+                   xmlns:v="clr-namespace:ExtenderApp.Views;assembly=ExtenderApp.Views"
+                   xmlns:vm="clr-namespace:ExtenderApp.MainViews.ViewModels"
+                   xmlns:history="clr-namespace:ExtenderApp.History.Contracts;assembly=ExtenderApp.History.Contracts"
+                   mc:Ignorable="d"
+                   d:DataContext="{d:DesignInstance Type=vm:SettingsViewModel}"
+                   d:DesignHeight="400"
+                   d:DesignWidth="550">
+    <v:ExtenderAppView.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="/ExtenderApp.Views;component/ViewStyles.xaml"/>
+                <ResourceDictionary Source="AuthorizationDetails.xaml"/>
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </v:ExtenderAppView.Resources>
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="200"/>
+            <ColumnDefinition/>
+        </Grid.ColumnDefinitions>
+        <ScrollViewer Grid.Column="0"
+                      VerticalScrollBarVisibility="Auto"
+                      Foreground="{DynamicResource GlobalForegroundBrush}"
+                      Background="{DynamicResource GlobalBackgroundBrush}">
+            <StackPanel x:Name="navigationBar"
+                        Margin="0 20 0 0"
+                        VerticalAlignment="Top">
+                <Button Content="权限管理" CommandParameter="{Binding ElementName=authorizationSettings}" Click="ShowSection"/>
+                <Button Content="隐私管理" CommandParameter="{Binding ElementName=privacySettings}" Click="ShowSection"/>
+                <Button Content="备份与恢复" CommandParameter="{Binding ElementName=backupSettings}" Click="ShowSection"/>
+                <Button Content="旧版资料" CommandParameter="{Binding ElementName=legacySettings}" Click="ShowSection"/>
+            </StackPanel>
+        </ScrollViewer>
+        <ScrollViewer x:Name="settingsBar"
+                      Grid.Column="1"
+                      ScrollChanged="SettingsBar_ScrollChanged"
+                      VerticalScrollBarVisibility="Auto"
+                      Foreground="{DynamicResource GlobalForegroundBrush}"
+                      Background="{DynamicResource GlobalBackgroundBrush}">
+            <StackPanel x:Name="settingsPanel">
+                <TextBlock x:Name="authorizationSettings" Text="权限管理" Style="{DynamicResource TitleTextBlock}"/>
+                <TextBlock Margin="10,0,16,10" TextWrapping="Wrap"
+                           Text="长期决定在重启后仍有效。撤销许可后，尚未执行的请求不能继续使用该许可。"/>
+                <TextBlock Margin="10" Text="当前没有授权记录">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+                            <Setter Property="Visibility" Value="Collapsed"/>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding ElementName=grants, Path=HasItems}" Value="False">
+                                    <Setter Property="Visibility" Value="Visible"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+                <ItemsControl x:Name="grants" Margin="10,0,16,8">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Border BorderBrush="{DynamicResource GlobalSelectedBrush}" BorderThickness="1"
+                                    CornerRadius="6" Padding="12" Margin="0,4">
+                                <StackPanel>
+                                    <ContentControl Content="{Binding}" ContentTemplate="{StaticResource AuthorizationDetails}"/>
+                                    <Button Content="撤销决定" HorizontalAlignment="Right" Click="RevokeGrant"
+                                            BorderBrush="{DynamicResource GlobalPrimaryBrush}" Margin="0,8,0,0"/>
+                                </StackPanel>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock x:Name="privacySettings" Text="隐私管理" Style="{DynamicResource TitleTextBlock}"/>
+                <StackPanel Margin="10,0,16,16">
+                    <CheckBox x:Name="privateMode" Content="临时无痕模式" Click="ChangePrivateMode"/>
+                    <TextBlock TextWrapping="Wrap" Margin="0,6,0,12"
+                               Text="只影响已接入的插件，当前尚无插件接入。开启期间停止写入历史，退出后不补记。关闭应用后自动恢复普通模式。"/>
+                    <TextBlock Text="选择要管理的历史类别" Margin="0,0,0,6"/>
+                    <ComboBox x:Name="historyCategory" SelectionChanged="ReadPolicy" MinWidth="180"
+                              HorizontalAlignment="Left" Padding="6" AutomationProperties.Name="历史类别">
+                        <ComboBoxItem Content="文件浏览记录" Tag="{x:Static history:HistoryCategory.Browse}"/>
+                        <ComboBoxItem Content="视频观看记录" Tag="{x:Static history:HistoryCategory.Watch}"/>
+                        <ComboBoxItem Content="已完成下载记录" Tag="{x:Static history:HistoryCategory.Download}"/>
+                    </ComboBox>
+                    <TextBlock x:Name="privacyStatus" TextWrapping="Wrap" Margin="0,8,0,6"
+                               AutomationProperties.LiveSetting="Polite"/>
+                    <StackPanel x:Name="policyEditor" IsEnabled="False">
+                        <StackPanel.Style>
+                            <Style TargetType="StackPanel">
+                                <Style.Triggers>
+                                    <Trigger Property="IsEnabled" Value="False">
+                                        <Setter Property="Opacity" Value="0.5"/>
+                                    </Trigger>
+                                </Style.Triggers>
+                            </Style>
+                        </StackPanel.Style>
+                        <CheckBox x:Name="recordHistory" Content="开启记录" IsChecked="{x:Null}"/>
+                        <TextBlock Text="关闭后不新增或更新记录，已有记录仍按保留期限清理。"
+                                   TextWrapping="Wrap" Margin="0,4,0,8"/>
+                        <WrapPanel>
+                            <TextBlock Text="保留天数" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                            <TextBox x:Name="retentionDays" Width="95" Padding="4" BorderBrush="{DynamicResource GlobalSelectedBrush}"
+                                     AutomationProperties.Name="保留天数">
+                                <TextBox.Style>
+                                    <Style TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding ElementName=keepForever, Path=IsChecked}" Value="True">
+                                                <Setter Property="IsEnabled" Value="False"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBox.Style>
+                            </TextBox>
+                            <CheckBox x:Name="keepForever" Content="长期保留" Margin="12,0,0,0"
+                                      IsChecked="{x:Null}" VerticalAlignment="Center"/>
+                        </WrapPanel>
+                        <WrapPanel Margin="0,12,0,0">
+                            <Button Content="应用设置" Click="ApplyPolicy" Margin="0,0,10,0"
+                                    BorderBrush="{DynamicResource GlobalPrimaryBrush}"/>
+                            <Button Content="清除此类历史" Click="ClearHistory"
+                                    BorderBrush="{DynamicResource GlobalSelectedBrush}"/>
+                        </WrapPanel>
+                    </StackPanel>
+                </StackPanel>
+                <TextBlock x:Name="backupSettings" Text="备份与恢复" Style="{DynamicResource TitleTextBlock}"/>
+                <local:BackupPanel x:Name="backupPanel" Margin="10,0,16,16"/>
+                <TextBlock x:Name="legacySettings" Text="旧版资料" Style="{DynamicResource TitleTextBlock}"/>
+                <StackPanel Margin="10,0,16,16">
+                    <TextBlock TextWrapping="Wrap" Margin="0,0,0,8"
+                               Text="检查程序目录下的 data 和 TorrentSave。只统计文件的逻辑大小，不移动、覆盖或删除资料。"/>
+                    <Button Content="检查旧版目录" Command="{Binding InspectLegacyCommand}"
+                            HorizontalAlignment="Left" BorderBrush="{DynamicResource GlobalPrimaryBrush}"/>
+                    <TextBlock Text="{Binding LegacyReport}" TextWrapping="Wrap" Margin="0,8,0,0"
+                               AutomationProperties.LiveSetting="Polite"/>
+                </StackPanel>
+                <TextBlock x:Name="basicSettings"
+                           Text="基本设置"
+                           Style="{DynamicResource TitleTextBlock}"/>
+
+                <TextBlock x:Name="pluginSettings"
+                           Text="插件设置"
+                           Style="{DynamicResource TitleTextBlock}"/>
+
+                <ContentControl x:Name="pluginContentControl"
+                                Content="{Binding CurrentPluginSettingsView}"
+                                Margin="10 10 0 0"/>
+
+                <Border Height="200" Background="Transparent"/>
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
+</v:ExtenderAppView>

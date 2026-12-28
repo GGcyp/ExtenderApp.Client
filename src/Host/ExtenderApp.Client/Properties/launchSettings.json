@@ -1,0 +1,8 @@
+{
+  "profiles": {
+    "ExtenderApp.Client": {
+      "commandName": "Project",
+      "nativeDebugging": false
+    }
+  }
+}

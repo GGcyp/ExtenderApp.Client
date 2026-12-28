@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows8.0</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\Core\ExtenderApp.Agent\ExtenderApp.Agent.csproj" />
+    <Reference Include="ExtenderApp.Communication" HintPath="..\..\..\lib\Shared\ExtenderApp.Communication.dll" />
+    <ProjectReference Include="..\..\Desktop\ExtenderApp.Plugin.Wpf\ExtenderApp.Plugin.Wpf.csproj" />
+    <ProjectReference Include="..\..\Desktop\ExtenderApp.Views\ExtenderApp.Views.csproj" />
+    <ProjectReference Include="..\Media\ExtenderApp.Media.Contracts\ExtenderApp.Media.Contracts.csproj" />
+  </ItemGroup>
+  <Import Project="..\..\Build\ExtenderApp.Plugin.Manifest.targets" />
+</Project>

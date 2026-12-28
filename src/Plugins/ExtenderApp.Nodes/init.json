@@ -1,0 +1,10 @@
+{
+  "ManifestVersion": 1,
+  "Id": "extenderapp.nodes",
+  "Title": "节点管理",
+  "Desc": "登记节点地址，检查指定连接并管理原节点的任务。",
+  "Ver": "1.0.0.0",
+  "MinContractVersion": "1.0",
+  "Startup": "ExtenderApp.Nodes.dll",
+  "RunMode": "InProcess"
+}

@@ -1,0 +1,51 @@
+<UserControl x:Class="ExtenderApp.MainViews.Views.BackupPanel"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <StackPanel>
+        <TextBlock TextWrapping="Wrap" Margin="0,0,0,8"
+                   Text="仅处理已保存的资料。恢复插件资料前，请在插件已启用但尚未运行时操作。备份不包含授权、密钥或凭据。ZIP 未加密，请妥善保管。"/>
+        <StackPanel x:Name="operations">
+            <TabControl>
+                <TabItem Header="创建备份">
+                    <StackPanel Margin="10">
+                        <Button Content="读取可备份范围" Click="ListSources" HorizontalAlignment="Left"/>
+                        <StackPanel x:Name="choices" Margin="0,8"/>
+                        <WrapPanel>
+                            <Button Content="另选下载或媒体原件…" Click="ChooseFiles"/>
+                            <Button Content="清空原件" Click="ClearFiles" Margin="6,0"/>
+                        </WrapPanel>
+                        <TextBlock x:Name="originalList" TextWrapping="Wrap" Margin="0,6"/>
+                        <WrapPanel>
+                            <TextBlock Text="建议保留" VerticalAlignment="Center"/>
+                            <ComboBox x:Name="retention" SelectedIndex="0" Margin="8,0" MinWidth="100">
+                                <ComboBoxItem Content="长期"/>
+                                <ComboBoxItem Content="30 天" Tag="30"/>
+                                <ComboBoxItem Content="90 天" Tag="90"/>
+                                <ComboBoxItem Content="365 天" Tag="365"/>
+                            </ComboBox>
+                            <Button Content="保存 ZIP…" Click="CreateBackup"/>
+                        </WrapPanel>
+                        <TextBlock TextWrapping="Wrap" Margin="0,6,0,0" Text="保留时间只在清单中记录，程序不会自动删除备份。"/>
+                    </StackPanel>
+                </TabItem>
+                <TabItem Header="恢复备份">
+                    <StackPanel Margin="10">
+                        <TextBlock TextWrapping="Wrap" Text="请只恢复可信来源的备份。校验摘要可发现损坏，不能证明来源。覆盖须单独确认，只有升级写入才备份旧版资料。无法核实版本时保留原件。请在恢复后重启应用。"/>
+                        <WrapPanel Margin="0,8">
+                            <Button Content="选择原件恢复目录…" Click="ChooseFolder"/>
+                            <Button Content="选择 ZIP 并预览…" Click="ShowPreview" Margin="6,0"/>
+                        </WrapPanel>
+                        <TextBlock x:Name="folderLabel" TextWrapping="Wrap" Text="未选目录时不恢复下载或媒体原件。"/>
+                        <TextBlock x:Name="summary" TextWrapping="Wrap" Margin="0,6"/>
+                        <StackPanel x:Name="previewItems"/>
+                        <Button x:Name="restoreButton" Content="确认恢复选中项…" Click="RestoreBackup"
+                                HorizontalAlignment="Left" IsEnabled="False" Margin="0,8"/>
+                    </StackPanel>
+                </TabItem>
+            </TabControl>
+        </StackPanel>
+        <Button x:Name="cancel" Content="取消当前操作" Visibility="Collapsed" HorizontalAlignment="Left"
+                Click="CancelOperation" Margin="0,8,0,0"/>
+        <TextBlock x:Name="status" TextWrapping="Wrap" Margin="0,8,0,0" AutomationProperties.LiveSetting="Polite"/>
+    </StackPanel>
+</UserControl>

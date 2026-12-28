@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <AssemblyName>ExtenderApp.Desktop.Contracts</AssemblyName>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Analyzer Include="..\..\..\lib\Analyzers\ExtenderApp.Plugin.Generators.dll" />
+    <Compile Remove="Common\Disposables\DisposableObject.cs;Common\Hash\HashValue.cs;Common\Reults\Result.cs" />
+    <Compile Remove="Common\Plugin\PluginCapabilityInfo.cs;Common\Plugin\PluginExecutionMode.cs;Common\Plugin\PluginParameterInfo.cs;Common\Plugin\PluginResourceInfo.cs;Common\Plugin\PluginVersions.cs;Common\Plugin\ResourceType.cs" />
+  </ItemGroup>
+</Project>

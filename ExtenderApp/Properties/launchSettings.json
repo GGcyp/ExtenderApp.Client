@@ -1,8 +1,0 @@
-{
-  "profiles": {
-    "ExtenderApp": {
-      "commandName": "Project",
-      "nativeDebugging": false
-    }
-  }
-}

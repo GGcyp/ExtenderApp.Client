@@ -1,0 +1,40 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Remove="Networks\Http\**" />
+    <Compile Remove="Pipelines\**" />
+    <Compile Remove="Serializations\Binary\Convert\**" />
+    <EmbeddedResource Remove="Networks\Http\**" />
+    <EmbeddedResource Remove="Pipelines\**" />
+    <EmbeddedResource Remove="Serializations\Binary\Convert\**" />
+    <None Remove="Networks\Http\**" />
+    <None Remove="Pipelines\**" />
+    <None Remove="Serializations\Binary\Convert\**" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="Networks\Http\HttpHeaderHelps.cs" />
+    <Compile Include="Networks\Http\HttpLinkClient.cs" />
+    <Compile Include="Networks\Http\HttpLinkClientExtensions.cs" />
+    <Compile Include="Networks\Http\HttpRequestMessageHandler.cs" />
+    <Compile Include="Networks\Http\HttpResponseMessageHandler.cs" />
+    <Compile Include="Networks\Http\SslHandler.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="..\..\Build\ExtenderApp.Plugin.SharedAssemblies.txt"
+                      LogicalName="ExtenderApp.Plugin.SharedAssemblies.txt" WithCulture="false" />
+    <ProjectReference Include="..\ExtenderApp.Abstract\ExtenderApp.Abstract.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="System.IO.Pipelines" Version="10.0.0" />
+  </ItemGroup>
+</Project>

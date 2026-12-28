@@ -1,0 +1,66 @@
+<views:ExtenderAppView x:Class="ExtenderApp.Media.Views.MediaVideoListView"
+                       xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                       xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+                       xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                       xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+                       xmlns:vm="clr-namespace:ExtenderApp.Media.ViewModels"
+                       xmlns:views="clr-namespace:ExtenderApp.Views;assembly=ExtenderApp.Views"
+                       xmlns:vc="clr-namespace:ExtenderApp.Views.Converters;assembly=ExtenderApp.Views"
+                       mc:Ignorable="d"
+                       d:DataContext="{d:DesignInstance Type=vm:MediaMainViewModel}"
+                       d:DesignHeight="450" d:DesignWidth="300">
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="pack://application:,,,/ExtenderApp.Views;component/ViewStyles.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </UserControl.Resources>
+    <Grid Background="{DynamicResource GlobalBackgroundBrush}">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="35" />
+            <RowDefinition />
+        </Grid.RowDefinitions>
+        <StackPanel Grid.Row="0" Orientation="Horizontal">
+            <Button Content="添加"
+                    FontSize="16"
+                    Click="AddLocalVideo_Click"
+                    Style="{StaticResource EllipticalButton}">
+            </Button>
+            <Button Content="观看记录" Click="ShowHistory" Margin="8,0,0,0" Style="{StaticResource EllipticalButton}"/>
+        </StackPanel>
+        <ScrollViewer Grid.Row="1"
+                      VerticalScrollBarVisibility="Hidden"
+                      HorizontalScrollBarVisibility="Hidden">
+            <ListBox Grid.Row="1"
+                     BorderBrush="Transparent"
+                     ItemsSource="{Binding MediaInfos}"
+                     Background="{DynamicResource GlobalBackgroundBrush}">
+                <ListBox.ItemTemplate>
+                    <DataTemplate>
+                        <Button Command="{Binding DataContext,
+                                RelativeSource={RelativeSource AncestorType=ScrollViewer},
+                                Converter={vc:GetPropertyConverter},
+                                ConverterParameter=OpenMediaInfoCommand}"
+                                CommandParameter="{Binding}"
+                                OverridesDefaultStyle="True"
+                                Focusable="False"
+                                Margin="0 5 0 0">
+                            <Button.Template>
+                                <ControlTemplate TargetType="Button">
+                                    <ContentPresenter />
+                                </ControlTemplate>
+                            </Button.Template>
+                            <StackPanel>
+                                <TextBlock Text="{Binding Title}"
+                                           Foreground="{DynamicResource GlobalForegroundBrush}"
+                                           TextWrapping="Wrap"
+                                           ToolTip="{Binding Title}"/>
+                            </StackPanel>
+                        </Button>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+        </ScrollViewer>
+    </Grid>
+</views:ExtenderAppView>

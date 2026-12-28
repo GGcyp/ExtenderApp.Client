@@ -1,0 +1,8 @@
+<Project>
+  <!-- 文件引用不传递。桌面项目共用同一组契约和序列化程序集。 -->
+  <ItemGroup Condition="'$(TargetFramework)' == 'net10.0' or '$(TargetFramework)' == 'net10.0-windows8.0'">
+    <Reference Include="ExtenderApp.Contracts" HintPath="$(MSBuildThisFileDirectory)..\lib\Shared\ExtenderApp.Contracts.dll" />
+    <Reference Include="ExtenderApp.Plugin.Contracts" HintPath="$(MSBuildThisFileDirectory)..\lib\Shared\ExtenderApp.Plugin.Contracts.dll" />
+    <Reference Include="ExtenderApp.Serialization" HintPath="$(MSBuildThisFileDirectory)..\lib\Shared\ExtenderApp.Serialization.dll" />
+  </ItemGroup>
+</Project>

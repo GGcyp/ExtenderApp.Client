@@ -1,0 +1,496 @@
+﻿using System.Runtime.CompilerServices;
+using System.Threading.Channels;
+using ExtenderApp.Contracts;
+using ByteBlock = ExtenderApp.Buffer.ByteBlock;
+using FFmpeg.AutoGen;
+
+namespace ExtenderApp.FFmpegEngines.Decoders
+{
+    /// <summary>
+    /// FFmpeg 解码器抽象基类。
+    /// <para>本类负责：</para>
+    /// <list type="bullet">
+    /// <item>
+    /// <description>通过 <see cref="Channel{T}"/> 维护“待解码包(packet)”与“已解码帧(frame)”的生产/消费队列。</description>
+    /// </item>
+    /// <item>
+    /// <description>在 Seek 场景下基于“代际（generation）”丢弃旧数据，保证跳转后不会继续解码/输出跳转前的包与帧。</description>
+    /// </item>
+    /// <item>
+    /// <description>封装 FFmpeg 的 send/receive 解码工作流： <c>avcodec_send_packet</c> + <c>avcodec_receive_frame</c>。</description>
+    /// </item>
+    /// <item>
+    /// <description>对输出帧的时间戳做“自修复（Fixup）”：补齐无效 PTS、并保证单调递增，以降低播放调度抖动。</description>
+    /// </item>
+    /// </list>
+    /// </summary>
+    public abstract class FFmpegDecoder : DisposableObject, IFFmpegDecoder
+    {
+        /// <summary>
+        /// 待解码包通道。
+        /// <para>上游（解复用/控制器）写入 <see cref="FFmpegPacket"/>；解码线程从该通道读取并送入 FFmpeg 解码器。</para>
+        /// <para>注意：包所有权在写入成功后转移给解码线程；写入失败时需归还底层 <see cref="AVPacket"/>（本类已处理）。</para>
+        /// </summary>
+        private readonly Channel<FFmpegPacket> _packetChannel;
+
+        /// <summary>
+        /// 已解码帧通道。
+        /// <para>解码线程写入 <see cref="FFmpegFrame"/>；下游（播放/渲染）读取并消费帧数据。</para>
+        /// <para>该通道为有界队列：用于对输出施加背压，避免消费端变慢时内存无限增长。</para>
+        /// </summary>
+        private readonly Channel<FFmpegFrame> _frameChannel;
+
+        /// <summary>
+        /// 控制器上下文：提供代际（generation）与共享的 <see cref="FFmpegEngine"/>。
+        /// </summary>
+        private readonly FFmpegDecoderControllerContext _controllerContext;
+
+        /// <summary>
+        /// 上一帧的时间戳（毫秒）。
+        /// <para>用于时间戳自修复（Fixup）：当帧 PTS 无效或回退时，使用该值 + duration 推导出一个单调的 PTS。</para>
+        /// <para>注意：该字段按“单解码线程”访问设计，无额外并发保护。</para>
+        /// </summary>
+        private long lastFramePtsMs = FFmpegEngine.InvalidTimestamp;
+
+        /// <summary>
+        /// FFmpeg 引擎实例，用于调用底层 FFmpeg API（send/receive、时间戳换算、资源池回收等）。
+        /// </summary>
+        protected FFmpegEngine Engine => _controllerContext.Engine;
+
+        /// <summary>
+        /// 解码器上下文，包含流索引、媒体类型以及底层 <see cref="AVCodecContext"/> / <see cref="AVStream"/> 等指针。
+        /// </summary>
+        protected FFmpegDecoderContext DecoderContext { get; }
+
+        /// <summary>
+        /// 媒体基础信息（时长、分辨率、帧率等）。
+        /// </summary>
+        protected FFmpegInfo Info => _controllerContext.Info;
+
+        /// <inheritdoc/>
+        public int StreamIndex => DecoderContext.StreamIndex;
+
+        /// <inheritdoc/>
+        public FFmpegMediaType MediaType => DecoderContext.MediaType;
+
+        /// <summary>
+        /// 初始化 <see cref="FFmpegDecoder"/>。
+        /// </summary>
+        /// <param name="decoderContext">解码器上下文（codec/stream 指针等）。</param>
+        /// <param name="controllerContext">控制器上下文（Engine + generation 提供者）。</param>
+        /// <param name="packetCacheCount">输入包通道最大缓存数量（有界）。</param>
+        /// <param name="frameCacheCount">输出帧通道最大缓存数量（有界）。</param>
+        public FFmpegDecoder(FFmpegDecoderContext decoderContext, FFmpegDecoderControllerContext controllerContext, int packetCacheCount, int frameCacheCount)
+        {
+            _controllerContext = controllerContext;
+            DecoderContext = decoderContext;
+
+            _packetChannel = CreateChannel<FFmpegPacket>(packetCacheCount);
+            _frameChannel = CreateChannel<FFmpegFrame>(frameCacheCount);
+        }
+
+        /// <summary>
+        /// 创建一个指定容量的有界通道（Bounded Channel）。
+        /// <para>配置为单读（解码线程）+ 多写（控制器多线程投递）。</para>
+        /// </summary>
+        private Channel<T> CreateChannel<T>(int capacity)
+        {
+            return Channel.CreateBounded<T>(new BoundedChannelOptions(capacity)
+            {
+                FullMode = BoundedChannelFullMode.Wait,
+                SingleReader = true,
+                SingleWriter = false,
+            });
+        }
+
+        /// <summary>
+        /// 将一个带代际信息的 packet 投递到解码器队列。
+        /// <para>优先走快速路径 <see cref="ChannelWriter{T}.TryWrite(T)"/>，失败则走慢路径等待可写。</para>
+        /// </summary>
+        /// <param name="packet">要投递的 <see cref="FFmpegPacket"/>。写入成功后该对象的所有权转移给解码线程；写入失败时应归还底层资源。</param>
+        /// <param name="token">取消令牌，用于在等待写入时取消操作。</param>
+        public void EnqueuePacket(FFmpegPacket packet, CancellationToken token)
+        {
+            if (!_packetChannel.Writer.TryWrite(packet))
+            {
+                var valueTask = SlowEnqueuePacket(packet, token);
+                if (!valueTask.IsCompleted)
+                {
+                    valueTask.ConfigureAwait(false)
+                             .GetAwaiter()
+                             .GetResult();
+                }
+            }
+        }
+
+        /// <summary>
+        /// 慢路径：当通道暂时不可写时等待恢复可写，再写入。
+        /// <para>若等待/写入过程中出现异常，本方法负责归还 packet 以避免泄漏。</para>
+        /// </summary>
+        /// <param name="packet">要写入的 <see cref="FFmpegPacket"/>。</param>
+        /// <param name="token">取消令牌。</param>
+        private async ValueTask SlowEnqueuePacket(FFmpegPacket packet, CancellationToken token)
+        {
+            try
+            {
+                await _packetChannel.Writer.WriteAsync(packet, token).ConfigureAwait(false);
+            }
+            catch (ChannelClosedException)
+            {
+                Engine.Return(ref packet);
+                return;
+            }
+            catch (OperationCanceledException)
+            {
+                Engine.Return(ref packet);
+                return;
+            }
+            catch
+            {
+                Engine.Return(ref packet);
+                throw;
+            }
+            return;
+        }
+
+        /// <summary>
+        /// 解码线程主循环：持续从包通道读取 packet 并驱动解码流程直到取消或通道完成。
+        /// <para>在代际（generation）变化时会 flush：清空队列 + flush codec。</para>
+        /// </summary>
+        /// <param name="token">用于取消解码循环的 <see cref="CancellationToken"/>。</param>
+        /// <returns>当解码循环结束时完成的任务。</returns>
+        public async Task DecodeLoopAsync(CancellationToken token)
+        {
+            int localGeneration = _controllerContext.GetCurrentGeneration();
+
+            while (!token.IsCancellationRequested)
+            {
+                FFmpegPacket packet = default;
+                try
+                {
+                    while (await _packetChannel.Reader.WaitToReadAsync(token).ConfigureAwait(false))
+                    {
+                        if (token.IsCancellationRequested &&
+                            _controllerContext.GetIsCompleted())
+                        {
+                            return;
+                        }
+
+                        if (_packetChannel.Reader.TryRead(out packet))
+                        {
+                            break;
+                        }
+                    }
+                }
+                catch (ChannelClosedException)
+                {
+                    // 通道完成或已关闭：正常结束
+                    return;
+                }
+                catch (OperationCanceledException)
+                {
+                    // 由外部取消：正常结束
+                    return;
+                }
+                catch
+                {
+                    // 非 Channel/取消相关异常：向上抛出以便定位
+                    throw;
+                }
+
+                int currentGeneration = _controllerContext.GetCurrentGeneration();
+                if (localGeneration != currentGeneration)
+                {
+                    FlushPrivate(currentGeneration);
+                    localGeneration = currentGeneration;
+                }
+
+                if (packet.Generation != localGeneration)
+                {
+                    Engine.Return(ref packet);
+                    continue;
+                }
+
+                ProcessOnePacket(packet, token);
+            }
+        }
+
+        /// <summary>
+        /// 处理单个 packet：send 进 codec，然后 receive 尽可能多的 frame。
+        /// <para>注意：不在此处循环读取 packet；循环由 <see cref="DecodeLoopAsync"/> 驱动。</para>
+        /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private void ProcessOnePacket(FFmpegPacket packet, CancellationToken token)
+        {
+            try
+            {
+                NativeIntPtr<AVPacket> pktPtr = packet.PacketPtr;
+
+                int result = Engine.SendPacket(DecoderContext, ref pktPtr);
+                if (result < 0 || token.IsCancellationRequested)
+                {
+                    return;
+                }
+
+                ProcessFrames(packet.Generation, token);
+            }
+            finally
+            {
+                // 归还 packet（无论是否成功 send）
+                Engine.Return(ref packet);
+            }
+        }
+
+        /// <summary>
+        /// receive 循环：从 codec 中持续取出解码帧并推送到输出队列。
+        /// <para>循环退出条件包括取消、EAGAIN、EOF、代际变化等。</para>
+        /// </summary>
+        /// <param name="packetGeneration">调用时所属的代际（generation）。</param>
+        /// <param name="token">取消令牌。</param>
+        private void ProcessFrames(int packetGeneration, CancellationToken token)
+        {
+            var framePtr = Engine.GetFrame();
+            int currentGeneration = _controllerContext.GetCurrentGeneration();
+
+            try
+            {
+                while (!token.IsCancellationRequested &&
+                    currentGeneration == packetGeneration)
+                {
+                    int ret = Engine.ReceiveFrame(DecoderContext, ref framePtr);
+
+                    if (token.IsCancellationRequested ||
+                        Engine.IsTryAgain(ret) ||
+                        Engine.IsEndOfFile(ret))
+                    {
+                        break;
+                    }
+                    else if (!Engine.IsSuccess(ret))
+                    {
+                        Engine.ShowException("接收帧失败", ret);
+                        break;
+                    }
+
+                    long rawPts = GetFrameTimestampMs(framePtr);
+
+                    // duration 由子类按媒体类型估算：视频按帧率，音频按 nb_samples/sample_rate。
+                    long durationMs = GetFrameDurationMs(framePtr);
+
+                    // PTS 自修复：补齐无效时间戳、并确保单调递增，避免播放调度抖动。
+                    long framePts = FixupFrameTimestampMs(rawPts, durationMs);
+
+                    ProcessFrame(framePtr, out var block);
+
+                    FFmpegFrame frame = new(currentGeneration, block, framePts);
+                    EnqueueFrame(frame, token);
+
+                    currentGeneration = _controllerContext.GetCurrentGeneration();
+                }
+            }
+            finally
+            {
+                Engine.Return(ref framePtr);
+            }
+        }
+
+        /// <summary>
+        /// 将已解码帧写入输出通道（快速路径 TryWrite，失败则走慢路径）。
+        /// </summary>
+        /// <param name="frame">要写入的 <see cref="FFmpegFrame"/>。</param>
+        /// <param name="token">取消令牌。</param>
+        private void EnqueueFrame(FFmpegFrame frame, CancellationToken token)
+        {
+            if (!_frameChannel.Writer.TryWrite(frame))
+            {
+                var valueTask = SlowEnqueueFrame(frame, token);
+                if (!valueTask.IsCompleted)
+                {
+                    valueTask.ConfigureAwait(false)
+                             .GetAwaiter()
+                             .GetResult();
+                }
+            }
+        }
+
+        /// <summary>
+        /// 慢路径写帧：等待通道可写后写入；失败时释放帧避免内存泄漏。
+        /// </summary>
+        /// <param name="frame">要写入的帧。</param>
+        /// <param name="token">取消令牌。</param>
+        private async ValueTask SlowEnqueueFrame(FFmpegFrame frame, CancellationToken token)
+        {
+            try
+            {
+                await _frameChannel.Writer.WriteAsync(frame, token).ConfigureAwait(false);
+            }
+            catch (ChannelClosedException)
+            {
+                frame.Dispose();
+                return;
+            }
+            catch (OperationCanceledException)
+            {
+                frame.Dispose();
+                return;
+            }
+            catch
+            {
+                frame.Dispose();
+                throw;
+            }
+        }
+
+        /// <inheritdoc/>
+        public bool TryDequeueFrame(out FFmpegFrame frame)
+        {
+            return _frameChannel.Reader.TryRead(out frame);
+        }
+
+        /// <inheritdoc/>
+        public bool TryPeekFrame(out FFmpegFrame frame)
+        {
+            return _frameChannel.Reader.TryPeek(out frame);
+        }
+
+        /// <summary>
+        /// Flush 内部实现：
+        /// <list type="number">
+        /// <item>
+        /// <description>先 <see cref="Clear"/> 清空通道并归还/释放底层对象。</description>
+        /// </item>
+        /// <item>
+        /// <description>再 flush codec（ <see cref="FFmpegEngine.Flush"/> ）以重置 FFmpeg 解码器内部状态。</description>
+        /// </item>
+        /// </list>
+        /// </summary>
+        private void FlushPrivate(int generation)
+        {
+            Clear(generation);
+
+            // Flush 后重新开始时间戳序列（后续 PTS fixup 从头计算）
+            lastFramePtsMs = FFmpegEngine.InvalidTimestamp;
+
+            var codecContext = DecoderContext.CodecContext;
+            Engine.Flush(ref codecContext);
+        }
+
+        /// <summary>
+        /// 清空 packet 与 frame 通道中的所有数据，并释放/归还底层资源。
+        /// </summary>
+        /// <param name="generation">目标代际。默认 -1 表示清空所有代际数据。</param>
+        private void Clear(int generation)
+        {
+            while (_packetChannel.Reader.TryPeek(out var packet))
+            {
+                if (generation == packet.Generation ||
+                    !_packetChannel.Reader.TryRead(out packet))
+                {
+                    break;
+                }
+                Engine.Return(ref packet);
+            }
+
+            while (_frameChannel.Reader.TryPeek(out var frame))
+            {
+                if (generation == frame.Generation ||
+                    !_frameChannel.Reader.TryRead(out frame))
+                {
+                    break;
+                }
+                frame.Dispose();
+            }
+        }
+
+        /// <summary>
+        /// 更新解码器设置（由具体解码器实现，可能涉及重采样/缩放/滤镜等）。
+        /// </summary>
+        /// <param name="settings">新的解码器设置。</param>
+        public virtual void UpdateSettings(FFmpegDecoderSettings settings)
+        {
+        }
+
+        /// <summary>
+        /// 获取当前帧的持续时间（毫秒）。
+        /// <para>获取策略：优先使用 FFmpeg 在帧上提供的持续时间；若无则回退到派生类估算。</para>
+        /// </summary>
+        /// <param name="framePtr">当前解码得到的帧指针。</param>
+        /// <returns>帧持续时间（毫秒）。</returns>
+        private long GetFrameDurationMs(NativeIntPtr<AVFrame> framePtr)
+        {
+            long durationMs = Engine.GetFrameDuration(framePtr, DecoderContext.CodecStream);
+            if (durationMs > 0)
+            {
+                return durationMs;
+            }
+
+            return GetFrameDurationMsProtected(framePtr);
+        }
+
+        /// <summary>
+        /// 回退路径：当 FFmpeg 未能提供有效的帧持续时间时，由派生类估算持续时间（毫秒）。
+        /// </summary>
+        /// <param name="framePtr">当前解码得到的帧指针。</param>
+        /// <returns>估算得到的帧持续时间（毫秒）。</returns>
+        protected abstract long GetFrameDurationMsProtected(NativeIntPtr<AVFrame> framePtr);
+
+        /// <summary>
+        /// 获取帧的时间戳（毫秒）。
+        /// <para>优先使用 best-effort timestamp，最终统一换算为毫秒。</para>
+        /// </summary>
+        /// <param name="frame">AVFrame 指针。</param>
+        /// <returns>时间戳（毫秒），若不可用则返回 <see cref="FFmpegEngine.InvalidTimestamp"/>。</returns>
+        private long GetFrameTimestampMs(NativeIntPtr<AVFrame> frame)
+        {
+            return Engine.GetFrameTimestampMs(frame, DecoderContext);
+        }
+
+        /// <summary>
+        /// PTS 自修复逻辑（基类默认实现）。
+        /// <para>若 PTS 无效或回退，使用上一个时间戳 + step（duration 或 1ms）修正，保证单调递增。</para>
+        /// </summary>
+        /// <param name="ptsMs">原始 PTS（毫秒）。</param>
+        /// <param name="durationMs">估算的帧时长（毫秒）。</param>
+        /// <returns>修复后的 PTS（毫秒）。</returns>
+        protected virtual long FixupFrameTimestampMs(long ptsMs, long durationMs)
+        {
+            long step = durationMs > 0 ? durationMs : 1;
+
+            if (ptsMs == FFmpegEngine.InvalidTimestamp)
+            {
+                if (lastFramePtsMs != FFmpegEngine.InvalidTimestamp)
+                {
+                    ptsMs = lastFramePtsMs + step;
+                }
+                else
+                {
+                    ptsMs = 0;
+                }
+            }
+            else if (lastFramePtsMs != FFmpegEngine.InvalidTimestamp && ptsMs <= lastFramePtsMs)
+            {
+                // 修正：禁止时间戳回退/重复
+                ptsMs = lastFramePtsMs + step;
+            }
+
+            lastFramePtsMs = ptsMs;
+            return ptsMs;
+        }
+
+        /// <summary>
+        /// 将解码得到的原始 <see cref="AVFrame"/> 转换为输出帧数据（视频像素/音频 PCM）。
+        /// </summary>
+        /// <param name="frame">解码得到的 <see cref="AVFrame"/>。</param>
+        /// <param name="block">输出的帧数据块。</param>
+        protected abstract void ProcessFrame(NativeIntPtr<AVFrame> frame, out ByteBlock block);
+
+        /// <summary>
+        /// 释放托管资源：清空缓存并完成通道写入端。
+        /// </summary>
+        protected override void DisposeManagedResources()
+        {
+            _packetChannel.Writer.TryComplete();
+            _frameChannel.Writer.TryComplete();
+            Clear(_controllerContext.GetCurrentGeneration() + 1);
+        }
+    }
+}

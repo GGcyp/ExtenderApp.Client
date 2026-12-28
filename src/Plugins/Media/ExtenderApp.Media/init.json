@@ -1,0 +1,10 @@
+{
+  "ManifestVersion": 1,
+  "Id": "extenderapp.media",
+  "Title": "Media",
+  "Desc": "一个简单的视频组件",
+  "Ver": "0.0.0.1",
+  "MinContractVersion": "1.0",
+  "Startup": "ExtenderApp.Media.dll",
+  "RunMode": "InProcess"
+}

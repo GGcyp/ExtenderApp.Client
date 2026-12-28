@@ -1,0 +1,68 @@
+<Project>
+  <PropertyGroup>
+    <EnableDynamicLoading>true</EnableDynamicLoading>
+    <GenerateDependencyFile>true</GenerateDependencyFile>
+    <_PluginSharedList>$(MSBuildThisFileDirectory)ExtenderApp.Plugin.SharedAssemblies.txt</_PluginSharedList>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- 生成工具只参与构建，不作为插件运行时依赖。 -->
+    <ProjectReference Include="$(MSBuildThisFileDirectory)ExtenderApp.Plugin.ManifestGenerator\ExtenderApp.Plugin.ManifestGenerator.csproj"
+                      ReferenceOutputAssembly="false" Private="false" PrivateAssets="all"
+                      OutputItemType="_PluginManifestGenerator" />
+    <UpToDateCheckInput Include="init.json" />
+    <UpToDateCheckInput Include="$(_PluginSharedList)" />
+  </ItemGroup>
+
+  <Target Name="GeneratePluginManifest">
+    <PropertyGroup>
+      <_ManifestReferences>$(IntermediateOutputPath)PluginManifest.references.txt</_ManifestReferences>
+    </PropertyGroup>
+    <!-- 传入编译时的完整引用，包含框架参考程序集和业务契约。 -->
+    <WriteLinesToFile File="$(_ManifestReferences)" Lines="@(ReferencePath->'%(FullPath)')"
+                      Overwrite="true" WriteOnlyWhenDifferent="true" Encoding="UTF-8" />
+    <Exec Command="dotnet &quot;@(_PluginManifestGenerator)&quot; &quot;$(MSBuildProjectDirectory)\init.json&quot; &quot;$(TargetPath)&quot; &quot;$(TargetDir)init.json&quot; &quot;$(_ManifestReferences)&quot;"
+          ConsoleToMSBuild="true" StdOutEncoding="UTF-8" StandardOutputImportance="Low">
+      <Output TaskParameter="ConsoleOutput" PropertyName="_PluginPack" />
+    </Exec>
+    <ItemGroup>
+      <FileWrites Include="$(_ManifestReferences);$(TargetDir)init.json" />
+    </ItemGroup>
+  </Target>
+
+  <Target Name="CopyFilesAfterBuild" AfterTargets="Build" DependsOnTargets="GeneratePluginManifest"
+          Condition="'$(DesignTimeBuild)' != 'true' and !$(MSBuildProjectName.EndsWith('_wpftmp'))">
+    <PropertyGroup>
+      <_PluginRidDirectory Condition="'$(RuntimeIdentifier)' != '' and '$(AppendRuntimeIdentifierToOutputPath)' == 'true'">$(RuntimeIdentifier)\</_PluginRidDirectory>
+      <_PluginOutput>$(MSBuildThisFileDirectory)..\Host\ExtenderApp.Client\bin\$(Configuration)\$(TargetFramework)\$(_PluginRidDirectory)plugins\$(AssemblyName)\</_PluginOutput>
+    </PropertyGroup>
+    <Error Condition="Exists('$(_PluginOutput)signature.json') or Exists('$(_PluginOutput)signature.sig')"
+           Text="插件输出目录已有签名，拒绝覆盖。请先单独保留整个签名包：$(_PluginOutput)" />
+    <!-- 与宿主加载上下文共用同一份程序集简单名称列表。 -->
+    <ReadLinesFromFile File="$(_PluginSharedList)">
+      <Output TaskParameter="Lines" ItemName="_PluginSharedName" />
+    </ReadLinesFromFile>
+    <Error Condition="'@(_PluginSharedName)' == ''" Text="插件共享程序集清单缺失或为空：$(_PluginSharedList)" />
+    <ItemGroup>
+      <_PluginShared Include="@(_PluginSharedName->'%(Identity).dll')" />
+      <_PluginAsset Include="@(ReferenceCopyLocalPaths)"
+                    Condition="'%(ReferenceCopyLocalPaths.Extension)' == '.dll' or '%(ReferenceCopyLocalPaths.AssetType)' == 'native'" />
+      <_PluginAsset Remove="@(_PluginShared)" MatchOnMetadata="Filename" MatchOnMetadataOptions="CaseInsensitive" />
+      <!-- 保留 SDK 选定的 RID、卫星资源及本机库路径，普通托管依赖进入清单指定的目录。 -->
+      <_PluginAsset Condition="'%(_PluginAsset.DestinationSubDirectory)' == '' and '%(_PluginAsset.AssetType)' != 'native'">
+        <DestinationSubDirectory>$(_PluginPack)\</DestinationSubDirectory>
+      </_PluginAsset>
+      <!-- 增量构建仅覆盖本次仍归属该插件的文件，不清理或混入上一版私有依赖。 -->
+      <_PluginEntry Include="$(TargetPath);$(ProjectDepsFilePath);$(TargetDir)init.json" />
+      <_PluginDestination Include="@(_PluginEntry->'$(_PluginOutput)%(Filename)%(Extension)')" />
+      <_PluginDestination Include="@(_PluginAsset->'$(_PluginOutput)%(DestinationSubDirectory)%(Filename)%(Extension)')" />
+      <_PluginDestination Include="@(PluginNativeFiles->'$(_PluginOutput)%(Identity)')" />
+      <_UnexpectedPluginFile Include="$(_PluginOutput)**\*" />
+      <_UnexpectedPluginFile Remove="@(_PluginDestination)" MatchOnMetadata="FullPath" MatchOnMetadataOptions="PathLike" />
+    </ItemGroup>
+    <Error Condition="'@(_UnexpectedPluginFile)' != ''"
+           Text="插件输出目录含本次构建以外的文件，请先单独保留整个目录：@(_UnexpectedPluginFile)" />
+    <Copy SourceFiles="@(_PluginEntry);@(_PluginAsset);@(PluginNativeFiles)"
+          DestinationFiles="@(_PluginDestination)" SkipUnchangedFiles="true" />
+  </Target>
+</Project>

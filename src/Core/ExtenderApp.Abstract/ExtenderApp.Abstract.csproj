@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Remove="Networks\Clients\Tcp\**" />
+    <EmbeddedResource Remove="Networks\Clients\Tcp\**" />
+    <None Remove="Networks\Clients\Tcp\**" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Autofac.Extensions.DependencyInjection" Version="10.0.0" />
+    <PackageReference Include="Microsoft.Extensions.Caching.Abstractions" Version="10.0.0" />
+    <PackageReference Include="Microsoft.Extensions.Configuration.Abstractions" Version="10.0.0" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="10.0.0" />
+    <PackageReference Include="Microsoft.Extensions.Hosting.Abstractions" Version="10.0.0" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\ExtenderApp.Buffer\ExtenderApp.Buffer.csproj" />
+    <ProjectReference Include="..\ExtenderApp.Contracts\ExtenderApp.Contracts.csproj" />
+    <ProjectReference Include="..\ExtenderApp.Plugin.Contracts\ExtenderApp.Plugin.Contracts.csproj" />
+  </ItemGroup>
+
+</Project>

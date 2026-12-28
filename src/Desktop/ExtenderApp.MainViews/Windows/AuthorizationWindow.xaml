@@ -1,0 +1,57 @@
+<Window x:Class="ExtenderApp.MainViews.Windows.AuthorizationWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:ClassModifier="internal" Title="确认授权" WindowStartupLocation="CenterOwner"
+        Width="540" MinWidth="440" MinHeight="320" MaxHeight="640" SizeToContent="Height"
+        ShowInTaskbar="False" Background="{DynamicResource GlobalBackgroundBrush}">
+    <Window.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="/ExtenderApp.Views;component/ViewStyles.xaml"/>
+                <ResourceDictionary Source="../Views/AuthorizationDetails.xaml"/>
+            </ResourceDictionary.MergedDictionaries>
+            <BooleanToVisibilityConverter x:Key="ShowWhenAllowed"/>
+        </ResourceDictionary>
+    </Window.Resources>
+    <DockPanel Margin="22">
+        <TextBlock x:Name="heading" DockPanel.Dock="Top" Text="允许这次请求吗？" FontSize="20" Margin="0,0,0,12" TextWrapping="Wrap"/>
+        <StackPanel DockPanel.Dock="Bottom" Margin="0,18,0,0">
+            <TextBlock x:Name="expiry" TextWrapping="Wrap" Margin="0,0,0,14"/>
+            <StackPanel x:Name="persistent" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,0,0,10">
+                <Button Content="始终拒绝" Click="DenyAlways" BorderBrush="{DynamicResource GlobalSelectedBrush}"/>
+                <Button Content="长期允许" Click="AllowAlways" Margin="10,0,0,0" BorderBrush="{DynamicResource GlobalPrimaryBrush}"
+                        Visibility="{Binding CanAllowSession, Converter={StaticResource ShowWhenAllowed}}"/>
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                <Button x:Name="cancel" Content="拒绝" IsCancel="True" BorderBrush="{DynamicResource GlobalSelectedBrush}"/>
+                <Button x:Name="confirm" Content="仅允许本次" Click="Confirm" Margin="10,0,0,0"
+                        BorderBrush="{DynamicResource GlobalPrimaryBrush}"/>
+                <Button x:Name="session" Content="允许当前会话" Click="AllowSession" Margin="10,0,0,0"
+                        BorderBrush="{DynamicResource GlobalPrimaryBrush}"
+                        Visibility="{Binding CanAllowSession, Converter={StaticResource ShowWhenAllowed}}"/>
+            </StackPanel>
+        </StackPanel>
+        <Grid>
+            <ScrollViewer x:Name="details" VerticalScrollBarVisibility="Auto">
+                <ContentControl Content="{Binding}" ContentTemplate="{StaticResource AuthorizationDetails}"/>
+            </ScrollViewer>
+            <ListBox x:Name="providers" Visibility="Collapsed" AutomationProperties.Name="候选插件"
+                     HorizontalContentAlignment="Stretch" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                     IsSynchronizedWithCurrentItem="False" SelectionChanged="ProviderChanged">
+                <ListBox.ItemTemplate>
+                    <DataTemplate>
+                        <StackPanel Margin="8,6">
+                            <DockPanel>
+                                <TextBlock Style="{x:Null}" DockPanel.Dock="Right" Margin="12,0,0,0"
+                                           Text="{Binding Version, StringFormat='版本 {0}'}" VerticalAlignment="Center"/>
+                                <TextBlock Style="{x:Null}" FontWeight="SemiBold" FontSize="15"
+                                           Text="{Binding Title}" TextWrapping="Wrap"/>
+                            </DockPanel>
+                            <TextBlock Style="{x:Null}" Margin="0,4,0,0" Text="{Binding Id}" TextWrapping="Wrap"/>
+                        </StackPanel>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+        </Grid>
+    </DockPanel>
+</Window>

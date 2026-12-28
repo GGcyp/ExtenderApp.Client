@@ -1,0 +1,87 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows8.0</TargetFramework>
+    <RootNamespace>MainApp</RootNamespace>
+    <Product>ExtenderApp</Product>
+    <AssemblyTitle>ExtenderApp</AssemblyTitle>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseWPF>true</UseWPF>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Autofac" Version="8.4.0" />
+    <PackageReference Include="Microsoft.Extensions.Configuration" Version="10.0.0" />
+    <PackageReference Include="Microsoft.Extensions.Configuration.Binder" Version="10.0.0" />
+    <PackageReference Include="Microsoft.Extensions.Configuration.EnvironmentVariables" Version="10.0.0" />
+    <PackageReference Include="Microsoft.Extensions.Configuration.Json" Version="10.0.0" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Configuration" Version="10.0.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\Core\ExtenderApp.Agent\ExtenderApp.Agent.csproj" />
+    <Reference Include="ExtenderApp.Communication" HintPath="..\..\..\lib\Shared\ExtenderApp.Communication.dll" />
+    <ProjectReference Include="..\..\Plugins\Media\ExtenderApp.Media.Contracts\ExtenderApp.Media.Contracts.csproj" />
+    <ProjectReference Include="..\..\Plugins\Torrents\ExtenderApp.Torrents.Contracts\ExtenderApp.Torrents.Contracts.csproj" />
+    <ProjectReference Include="..\..\Desktop\ExtenderApp.MainViews\ExtenderApp.MainViews.csproj" />
+    <ProjectReference Include="..\..\Core\ExtenderApp.Logging\ExtenderApp.Logging.csproj" />
+    <ProjectReference Include="..\..\Core\ExtenderApp.Abstract\ExtenderApp.Abstract.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Update="appsettings.json">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
+  <!-- 仅宿主装配运行时目录，采用 SDK 已为当前目标选择的依赖。 -->
+  <Target Name="ArrangeDesktopAssemblies" BeforeTargets="_CopyFilesMarkedCopyLocal;ComputeFilesToPublish" AfterTargets="ResolveReferences">
+    <ItemGroup>
+      <ReferenceCopyLocalPaths Condition="'%(Filename)' == 'ExtenderApp.MainViews' or '%(Filename)' == 'ExtenderApp.Logging' or '%(Filename)' == 'ExtenderApp.Services' or '%(Filename)' == 'ExtenderApp.Common' or '%(Filename)' == 'ExtenderApp.Views' or '%(Filename)' == 'ExtenderApp.ViewModels' or '%(Filename)' == 'ExtenderApp.Plugin.Wpf'">
+        <DestinationSubDirectory>lib\</DestinationSubDirectory>
+      </ReferenceCopyLocalPaths>
+      <ReferenceCopyLocalPaths Condition="'%(Filename)' == 'MaterialDesignColors' or '%(Filename)' == 'MaterialDesignThemes.Wpf' or '%(Filename)' == 'Microsoft.Xaml.Behaviors' or '%(Filename)' == 'CommunityToolkit.Mvvm' or $([System.String]::Copy('%(Filename)').StartsWith('Serilog'))">
+        <DestinationSubDirectory>pack\</DestinationSubDirectory>
+      </ReferenceCopyLocalPaths>
+    </ItemGroup>
+  </Target>
+  <Target Name="PublishDesktopLayout" AfterTargets="ComputeFilesToPublish">
+    <ItemGroup>
+      <ResolvedFileToPublish Condition="'%(Filename)' == 'ExtenderApp.MainViews' or '%(Filename)' == 'ExtenderApp.Logging' or '%(Filename)' == 'ExtenderApp.Services' or '%(Filename)' == 'ExtenderApp.Common' or '%(Filename)' == 'ExtenderApp.Views' or '%(Filename)' == 'ExtenderApp.ViewModels' or '%(Filename)' == 'ExtenderApp.Plugin.Wpf'">
+        <RelativePath>lib\%(Filename)%(Extension)</RelativePath>
+      </ResolvedFileToPublish>
+      <ResolvedFileToPublish Condition="'%(Filename)' == 'MaterialDesignColors' or '%(Filename)' == 'MaterialDesignThemes.Wpf' or '%(Filename)' == 'Microsoft.Xaml.Behaviors' or '%(Filename)' == 'CommunityToolkit.Mvvm' or $([System.String]::Copy('%(Filename)').StartsWith('Serilog'))">
+        <RelativePath>pack\%(Filename)%(Extension)</RelativePath>
+      </ResolvedFileToPublish>
+    </ItemGroup>
+  </Target>
+
+  <Target Name="IncludeSignedPlugins" AfterTargets="ComputeFilesToPublish" Condition="'$(ExtenderAppDesktopRelease)' == 'true'">
+    <Error Condition="'$(Configuration)' != 'Release' or '$(RuntimeIdentifier)' != 'win-x64' or '$(SelfContained)' != 'true'"
+           Text="正式桌面发行要求 Release、win-x64 和自包含运行时。" />
+    <Error Condition="!$([System.IO.File]::Exists('$(ExtenderAppTrustedPublishers)')) or '$(ExtenderAppOfficialPublisherId)' == '' or !$([System.IO.Directory]::Exists('$(ExtenderAppSignedPlugins)'))"
+           Text="请指定可信发布者配置、官方发布者标识和已签名的插件目录。" />
+    <!-- 在 SDK 增量清理和复制前拒绝复用已有发行包，保留原有文件和签名。 -->
+    <Error Condition="'$(PublishDir)' == ''" Text="请指定独立的正式发布目录。" />
+    <ItemGroup>
+      <_ExistingPublishFile Include="$([MSBuild]::EnsureTrailingSlash('$(PublishDir)'))**\*" />
+      <_DesktopPlugin Include="ExtenderApp.FileManager;ExtenderApp.Media;ExtenderApp.Torrents;ExtenderApp.Assistant;ExtenderApp.Nodes;ExtenderApp.Mcp" />
+    </ItemGroup>
+    <Error Condition="'@(_ExistingPublishFile)' != ''" Text="正式发布目录已有文件，请选择新的空目录：$(PublishDir)" />
+    <Error Condition="!$([System.IO.File]::Exists('$(ExtenderAppSignedPlugins)\%(_DesktopPlugin.Identity)\signature.json')) or !$([System.IO.File]::Exists('$(ExtenderAppSignedPlugins)\%(_DesktopPlugin.Identity)\signature.sig'))"
+           Text="缺少 %(_DesktopPlugin.Identity) 的正式签名。" />
+    <Error Condition="!$([System.IO.File]::Exists('$(ExtenderAppSignedPlugins)\%(_DesktopPlugin.Identity)\init.json')) or
+                      !$([System.IO.File]::Exists('$(ExtenderAppSignedPlugins)\%(_DesktopPlugin.Identity)\%(_DesktopPlugin.Identity).dll')) or
+                      !$([System.IO.File]::Exists('$(ExtenderAppSignedPlugins)\%(_DesktopPlugin.Identity)\%(_DesktopPlugin.Identity).deps.json'))"
+           Text="%(_DesktopPlugin.Identity) 的正式插件包缺少 init.json、入口 DLL 或 .deps.json。" />
+    <ItemGroup>
+      <_SignedFile Include="$(ExtenderAppSignedPlugins)\%(_DesktopPlugin.Identity)\**\*" />
+      <ResolvedFileToPublish Include="@(_SignedFile)">
+        <RelativePath>plugins\$([MSBuild]::MakeRelative('$(ExtenderAppSignedPlugins)','%(_SignedFile.FullPath)'))</RelativePath>
+        <CopyToPublishDirectory>Always</CopyToPublishDirectory>
+      </ResolvedFileToPublish>
+    </ItemGroup>
+  </Target>
+</Project>

@@ -1,0 +1,83 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <UseWPF>true</UseWPF>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Remove="FFmpegEngines\Engines\Settings\**" />
+    <EmbeddedResource Remove="FFmpegEngines\Engines\Settings\**" />
+    <None Remove="FFmpegEngines\Engines\Settings\**" />
+    <Page Remove="FFmpegEngines\Engines\Settings\**" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Update="Views\MediaMainView.xaml.cs">
+      <SubType>Code</SubType>
+    </Compile>
+  </ItemGroup>
+
+	<ItemGroup>
+		<PackageReference Include="FFmpeg.AutoGen" Version="7.1.1" />
+		<PackageReference Include="NAudio" Version="2.2.1" />
+		<PackageReference Include="NAudio.Asio" Version="2.2.1" />
+		<PackageReference Include="NAudio.Core" Version="2.2.1" />
+		<PackageReference Include="NAudio.Midi" Version="2.2.1" />
+		<PackageReference Include="NAudio.Wasapi" Version="2.2.1" />
+		<PackageReference Include="NAudio.WinForms" Version="2.2.1" />
+		<PackageReference Include="NAudio.WinMM" Version="2.2.1" />
+		<PackageReference Include="PropertyChanged.Fody" Version="4.1.0" />
+		<PackageReference Include="SoundTouch.Net" Version="2.3.2" />
+	</ItemGroup>
+
+	<Import Project="..\..\..\Build\ExtenderApp.Plugin.Manifest.targets" />
+
+	<ItemGroup>
+		<PluginNativeFiles Include="ffmpegLibs\*.dll" />
+	</ItemGroup>
+
+	<ItemGroup>
+	  <ProjectReference Include="..\ExtenderApp.Media.Contracts\ExtenderApp.Media.Contracts.csproj" />
+      <ProjectReference Include="..\..\..\Core\ExtenderApp.Buffer\ExtenderApp.Buffer.csproj" />
+      <ProjectReference Include="..\..\..\Core\ExtenderApp.History.Contracts\ExtenderApp.History.Contracts.csproj" />
+      <ProjectReference Include="..\..\..\Core\ExtenderApp.Plugin.Contracts\ExtenderApp.Plugin.Contracts.csproj" />
+	  <ProjectReference Include="..\..\..\Desktop\ExtenderApp.Plugin.Wpf\ExtenderApp.Plugin.Wpf.csproj" />
+	  <ProjectReference Include="..\..\..\Desktop\ExtenderApp.ViewModels\ExtenderApp.ViewModels.csproj" />
+	  <ProjectReference Include="..\..\..\Desktop\ExtenderApp.Views\ExtenderApp.Views.csproj" />
+	</ItemGroup>
+	
+  <ItemGroup>
+    <None Update="ffmpegLibs\avcodec-61.dll">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Update="ffmpegLibs\avdevice-61.dll">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Update="ffmpegLibs\avfilter-10.dll">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Update="ffmpegLibs\avformat-61.dll">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Update="ffmpegLibs\avutil-59.dll">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Update="ffmpegLibs\postproc-58.dll">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Update="ffmpegLibs\swresample-5.dll">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Update="ffmpegLibs\swscale-8.dll">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Update="libvlccore.dll">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
+</Project>

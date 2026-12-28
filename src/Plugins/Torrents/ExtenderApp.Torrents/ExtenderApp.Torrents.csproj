@@ -1,0 +1,35 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+	<PropertyGroup>
+		<GenerateAssemblyInfo>true</GenerateAssemblyInfo>
+		<OutputType>Library</OutputType>
+		<TargetFramework>net10.0-windows8.0</TargetFramework>
+		<Nullable>enable</Nullable>
+		<ImplicitUsings>enable</ImplicitUsings>
+		<UseWPF>true</UseWPF>
+	</PropertyGroup>
+
+	<ItemGroup>
+	  <Compile Remove="Icon\**;Converters\**;Themes\**;Models\**;Views\**;ViewModels\**" />
+      <Compile Include="Models\TorrentData.cs;Models\TorrentInfo.cs;Models\TorrentModel.cs;Views\TorrentMainView.xaml.cs;ViewModels\TorrentMainViewModel.cs" />
+	  <EmbeddedResource Remove="Icon\**" />
+	  <None Remove="Icon\**" />
+	  <Page Remove="Icon\**;Themes\**;Views\Adds\**;Views\Details\**;Views\Lists\**" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<PackageReference Include="MonoTorrent" Version="3.0.2" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<ProjectReference Include="..\..\Media\ExtenderApp.Media.Contracts\ExtenderApp.Media.Contracts.csproj" />
+        <ProjectReference Include="..\ExtenderApp.Torrents.Contracts\ExtenderApp.Torrents.Contracts.csproj" />
+        <ProjectReference Include="..\..\..\Core\ExtenderApp.History.Contracts\ExtenderApp.History.Contracts.csproj" />
+        <ProjectReference Include="..\..\..\Desktop\ExtenderApp.Plugin.Wpf\ExtenderApp.Plugin.Wpf.csproj" />
+        <ProjectReference Include="..\..\..\Core\ExtenderApp.Plugin.Contracts\ExtenderApp.Plugin.Contracts.csproj" />
+        <ProjectReference Include="..\..\..\Desktop\ExtenderApp.ViewModels\ExtenderApp.ViewModels.csproj" />
+		<ProjectReference Include="..\..\..\Desktop\ExtenderApp.Views\ExtenderApp.Views.csproj" />
+	</ItemGroup>
+
+	<Import Project="..\..\..\Build\ExtenderApp.Plugin.Manifest.targets" />
+</Project>

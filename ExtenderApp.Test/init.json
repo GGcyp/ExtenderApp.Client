@@ -1,6 +1,0 @@
-{
-  "Title": "Test",
-  "Desc": "测试专用模组",
-  "Ver": "0.0.0.1",
-  "Startup": "ExtenderApp.Test.dll"
-}

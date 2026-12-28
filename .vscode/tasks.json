@@ -7,7 +7,7 @@
             "type": "process",
             "args": [
                 "build",
-                "${workspaceFolder}/ExtenderApp/ExtenderApp.csproj",
+                "${workspaceFolder}/src/Host/ExtenderApp.Client/ExtenderApp.Client.csproj",
                 "/property:GenerateFullPaths=true",
                 "/consoleloggerparameters:NoSummary;ForceNoAlign"
             ],
@@ -19,7 +19,7 @@
             "type": "process",
             "args": [
                 "publish",
-                "${workspaceFolder}/ExtenderApp/ExtenderApp.csproj",
+                "${workspaceFolder}/src/Host/ExtenderApp.Client/ExtenderApp.Client.csproj",
                 "/property:GenerateFullPaths=true",
                 "/consoleloggerparameters:NoSummary;ForceNoAlign"
             ],
@@ -33,7 +33,7 @@
                 "watch",
                 "run",
                 "--project",
-                "${workspaceFolder}/ExtenderApp/ExtenderApp.csproj"
+                "${workspaceFolder}/src/Host/ExtenderApp.Client/ExtenderApp.Client.csproj"
             ],
             "problemMatcher": "$msCompile"
         }

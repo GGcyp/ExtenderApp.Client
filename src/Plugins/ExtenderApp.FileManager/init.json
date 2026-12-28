@@ -1,0 +1,10 @@
+{
+  "ManifestVersion": 1,
+  "Id": "extenderapp.filemanager",
+  "Title": "文件管理",
+  "Desc": "浏览本机目录，选择媒体或种子文件。",
+  "Ver": "1.0.0.0",
+  "MinContractVersion": "1.0",
+  "Startup": "ExtenderApp.FileManager.dll",
+  "RunMode": "InProcess"
+}
